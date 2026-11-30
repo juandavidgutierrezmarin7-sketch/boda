@@ -1,7 +1,10 @@
+import { bloqueDeArea } from './logic.js';
+
 // Tareas de ejemplo para empezar (botón "Cargar tareas de ejemplo" en la pestaña Tareas).
 // n = nosotros · s = sin asignar · hecho = ya resuelta
 const T = (area, titulo, tipo = 'n', extra = {}) => ({
   area,
+  bloque: bloqueDeArea(area),
   titulo,
   estado: tipo === 'hecho' ? 'hecho' : 'pendiente',
   responsable_tipo: tipo === 's' ? 'sin_asignar' : 'nosotros',

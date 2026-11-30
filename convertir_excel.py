@@ -78,7 +78,8 @@ def main(ruta, salida):
             'detalle_para': txt(f.get('Detalle (para)'), 30),
             'detalle_personalizado': txt(f.get('Detalle personalizado'), 300),
             'detalle_listo': txt(f.get('Detalle listo'), 30),
-            'intolerancias': ' · '.join(x for x in (dieta, nd) if x)[:300],
+            'intolerancias': dieta[:300],
+            'notas_dieta': nd[:300],
             'necesidad_especial': txt(f.get('Necesidad especial'), 200),
             'pref_mesa': txt(f.get('Preferencias de mesa (sentar con / no con)'), 300),
             'notas': '',
@@ -93,6 +94,16 @@ def main(ruta, salida):
              '1 semana antes': -7, 'día anterior': -1, 'día de la boda': 0}.get(clave.lower())
         return (BODA + dt.timedelta(days=d)).isoformat() if d is not None else None
 
+    def bloque_de(area, titulo):
+        if area == 'Misa': return 'ceremonia'
+        if area == 'Convite y días clave': return 'convite'
+        t = titulo.lower()
+        if re.search(r'responsables|misa y delegaciones', t): return 'general'
+        if re.search(r'viaje|luna de miel', t): return 'viaje'
+        if re.search(r'ceremonia|iglesia|misa|párroco|parroco|arras|lecturas|coro', t): return 'ceremonia'
+        if re.search(r'menú|menu|catering|mesas|salón|salon|música|musica|dj|animaci|chuches|dulces|barra|playlist|discurso|minutas|dietas', t): return 'convite'
+        return 'general'
+
     ESTADO = {'pendiente': 'pendiente', 'en curso': 'en_curso', 'confirmado': 'en_curso', 'hecho': 'hecho'}
     NOSOTROS = {'yo', 'nosotros', 'novios', 'los novios', 'nosotras'}
     tareas = []
@@ -105,7 +116,7 @@ def main(ruta, salida):
         elif resp: tipo, nombre = 'delegada', resp
         else: tipo, nombre = ('sin_asignar' if delegable else 'nosotros'), ''
         tareas.append({
-            'titulo': titulo, 'area': area, 'fase': txt(fase, 60), 'categoria': txt(extra.get('categoria'), 60),
+            'titulo': titulo, 'area': area, 'bloque': bloque_de(area, titulo), 'fase': txt(fase, 60), 'categoria': txt(extra.get('categoria'), 60),
             'detalle': txt(extra.get('detalle'), 500),
             'estado': ESTADO.get(txt(f.get('Estado'), 30).lower(), 'pendiente'),
             'responsable_tipo': tipo, 'responsable_nombre': nombre,
@@ -133,6 +144,46 @@ def main(ruta, salida):
     print(f'mesas {len(mesas)} · invitados {len(invitados)} · tareas {len(tareas)}')
     print('con mesa:', sum(1 for i in invitados if i['mesa']), '· capitanes:', sum(1 for m in mesas if m['capitan']))
 
+def num(v):
+    return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) else 0.0
+
+def fecha_iso(v):
+    return v.date().isoformat() if isinstance(v, (dt.datetime, dt.date)) and hasattr(v, 'date') else (v.isoformat() if isinstance(v, dt.date) else None)
+
+def gastos(ruta, salida):
+    """Gastos_Boda.xlsx -> boda-gastos.json (categorías con su previsto, pagos reales y cobros SIN nombres)."""
+    wb = openpyxl.load_workbook(ruta)
+    cats = []
+    ws = wb['Resumen']
+    r0 = next(r for r in range(1, 20) if ws.cell(r, 1).value == 'Categoría')
+    for r in range(r0 + 1, ws.max_row + 1):
+        nombre = txt(ws.cell(r, 1).value, 60)
+        if not nombre or nombre.upper().startswith('TOTAL') or nombre.startswith('(') or nombre.lower().startswith('pagos sin'):
+            if nombre.upper().startswith('TOTAL'): break
+            continue
+        cats.append({'clave': f'g{len(cats) + 1}', 'nombre': nombre, 'previsto': num(ws.cell(r, 2).value), 'orden': len(cats) + 1})
+    por_nombre = {c['nombre']: c['clave'] for c in cats}
+
+    pagos = []
+    if 'Pagos' in wb.sheetnames:
+        for f in filas(wb['Pagos'], 'Fecha'):
+            concepto = txt(f.get('Concepto (el de la transferencia)'), 200)
+            if concepto.upper().startswith('EJEMPLO') or not num(f.get('Importe')): continue
+            pagos.append({'fecha': fecha_iso(f.get('Fecha')) or dt.date.today().isoformat(), 'categoria': por_nombre.get(txt(f.get('Categoría'), 60)),
+                          'concepto': concepto, 'importe': num(f.get('Importe')), 'notas': txt(f.get('Notas'), 500)})
+    cobros = []
+    if 'Ingresos invitados' in wb.sheetnames:
+        for f in filas(wb['Ingresos invitados'], 'Fecha'):
+            if txt(f.get('Invitado'), 120).upper().startswith('EJEMPLO') or not num(f.get('Importe')): continue
+            cobros.append({'fecha': fecha_iso(f.get('Fecha')) or dt.date.today().isoformat(), 'importe': num(f.get('Importe')),
+                           'metodo': txt(f.get('Método'), 30) or 'Transferencia', 'notas': ''})  # sin nombres de invitados
+    with open(salida, 'w', encoding='utf-8') as fh:
+        json.dump({'formato': 'boda-v1', 'gastos': cats, 'pagos': pagos, 'cobros': cobros}, fh, ensure_ascii=False, indent=1)
+    print(f'categorías {len(cats)} (previsto {sum(c["previsto"] for c in cats):.0f} €) · pagos {len(pagos)} · cobros {len(cobros)}')
+
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and 'gastos' in sys.argv[1].lower():
+        gastos(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'boda-gastos.json')
+        sys.exit()
     main(sys.argv[1] if len(sys.argv) > 1 else 'Organizacion_Boda.xlsx',
          sys.argv[2] if len(sys.argv) > 2 else 'boda-import.json')

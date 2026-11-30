@@ -4,6 +4,7 @@ import * as vResumen from './views/resumen.js';
 import * as vTareas from './views/tareas.js';
 import * as vInvitados from './views/invitados.js';
 import * as vMesas from './views/mesas.js';
+import * as vGastos from './views/gastos.js';
 import { TAREAS_EJEMPLO } from './seed.js';
 import { preparar, exportar } from './importar.js';
 
@@ -12,10 +13,14 @@ const VISTAS = {
   tareas: ['✅', 'Tareas', vTareas],
   invitados: ['👥', 'Invitados', vInvitados],
   mesas: ['🪑', 'Mesas', vMesas],
+  gastos: ['💶', 'Gastos', vGastos],
 };
-const TABLAS = { tareas: 'boda_tareas', invitados: 'boda_invitados', mesas: 'boda_mesas' };
+const TABLAS = {
+  tareas: 'boda_tareas', invitados: 'boda_invitados', mesas: 'boda_mesas',
+  gastos: 'boda_gastos_cat', pagos: 'boda_pagos', cobros: 'boda_cobros',
+};
 
-const state = { user: null, config: null, tareas: [], invitados: [], mesas: [] };
+const state = { user: null, config: null, tareas: [], invitados: [], mesas: [], gastos: [], pagos: [], cobros: [] };
 const app = document.getElementById('app');
 let db = null;
 let main = null;
@@ -81,6 +86,7 @@ const A = {
     state[k] = antes.filter((y) => y.id !== id);
     if (k === 'mesas') state.invitados.forEach((i) => { if (i.mesa_id === id) i.mesa_id = null; });
     if (k === 'invitados') state.mesas.forEach((m) => { if (m.capitan_id === id) m.capitan_id = null; });
+    if (k === 'gastos') state.pagos.forEach((p) => { if (p.categoria_id === id) p.categoria_id = null; });
     pintarVista();
     try {
       await db.borrar(TABLAS[k], id);
@@ -130,11 +136,13 @@ const A = {
   },
   async importarTodo(datos, reemplazar) {
     const p = preparar(datos);
+    const hay = { personas: p.mesas.length + p.invitados.length > 0, tareas: p.tareas.length > 0, gastos: p.gastos.length + p.pagos.length + p.cobros.length > 0 };
     try {
       if (reemplazar) {
-        await db.vaciar('boda_invitados');
-        await db.vaciar('boda_mesas');
-        await db.vaciar('boda_tareas');
+        // Solo se vacía lo que el archivo trae: así importar solo gastos no toca invitados ni tareas.
+        if (hay.personas) { await db.vaciar('boda_invitados'); await db.vaciar('boda_mesas'); }
+        if (hay.tareas) await db.vaciar('boda_tareas');
+        if (hay.gastos) { await db.vaciar('boda_pagos'); await db.vaciar('boda_cobros'); await db.vaciar('boda_gastos_cat'); }
       }
       await db.crearVarios('boda_mesas', p.mesas);
       await db.crearVarios('boda_invitados', p.invitados);
@@ -142,10 +150,24 @@ const A = {
         await Promise.all(p.capitanes.slice(i, i + 10).map((c) => db.editar('boda_mesas', c.mesa, { capitan_id: c.capitan })));
       }
       await db.crearVarios('boda_tareas', p.tareas);
+      await db.crearVarios('boda_gastos_cat', p.gastos);
+      await db.crearVarios('boda_pagos', p.pagos);
+      await db.crearVarios('boda_cobros', p.cobros);
       Object.assign(state, await db.cargarTodo());
       pintarVista();
-      toast(`Importado: ${p.mesas.length} mesas, ${p.invitados.length} invitados, ${p.tareas.length} tareas`);
+      toast(`Importado: ${p.mesas.length} mesas, ${p.invitados.length} invitados, ${p.tareas.length} tareas, ${p.gastos.length} categorías de gasto, ${p.pagos.length} pagos, ${p.cobros.length} cobros`);
     } catch (e) { await fallo(e); }
+  },
+  async configurar(cambios) {
+    const antes = { ...state.config };
+    Object.assign(state.config, cambios);
+    pintarVista();
+    try {
+      await db.editarConfig(cambios);
+    } catch (e) {
+      Object.assign(state.config, antes);
+      await fallo(e);
+    }
   },
   async cargarEjemplo() {
     await A.crearVarios('tareas', TAREAS_EJEMPLO);
@@ -238,6 +260,7 @@ function ajustes() {
   const c = state.config;
   const fecha = h('input', { type: 'date', value: c.fecha_boda });
   const cub = h('input', { type: 'number', min: '0', value: String(c.cubiertos_objetivo) });
+  const precio = h('input', { type: 'number', min: '1', step: '0.01', value: String(c.precio_cubierto ?? 80) });
   const reemplazar = h('input', { type: 'checkbox' });
   const archivo = h('input', { type: 'file', accept: '.json,application/json' });
   archivo.addEventListener('change', async () => {
@@ -245,9 +268,10 @@ function ajustes() {
     if (!f) return;
     try {
       const datos = JSON.parse(await f.text());
-      const n = { m: (datos.mesas || []).length, i: (datos.invitados || []).length, t: (datos.tareas || []).length };
-      const aviso = reemplazar.checked ? '\n\nSe BORRARÁ todo lo que hay ahora.' : '\n\nSe añadirá a lo que ya hay.';
-      if (!confirm(`Importar ${n.m} mesas, ${n.i} invitados y ${n.t} tareas.${aviso}\n¿Continuar?`)) { archivo.value = ''; return; }
+      const n = { m: (datos.mesas || []).length, i: (datos.invitados || []).length, t: (datos.tareas || []).length,
+        g: (datos.gastos || []).length, p: (datos.pagos || []).length, c: (datos.cobros || []).length };
+      const aviso = reemplazar.checked ? '\n\nSe BORRARÁ lo que ya hay de esos mismos apartados.' : '\n\nSe añadirá a lo que ya hay.';
+      if (!confirm(`Importar ${n.m} mesas, ${n.i} invitados, ${n.t} tareas, ${n.g} categorías de gasto, ${n.p} pagos y ${n.c} cobros.${aviso}\n¿Continuar?`)) { archivo.value = ''; return; }
       cerrar();
       await A.importarTodo(datos, reemplazar.checked);
     } catch (err) {
@@ -260,7 +284,11 @@ function ajustes() {
     class: 'form',
     onsubmit: async (e) => {
       e.preventDefault();
-      const cambios = { fecha_boda: fecha.value || c.fecha_boda, cubiertos_objetivo: Math.max(0, parseInt(cub.value, 10) || 0) };
+      const cambios = {
+        fecha_boda: fecha.value || c.fecha_boda,
+        cubiertos_objetivo: Math.max(0, parseInt(cub.value, 10) || 0),
+        precio_cubierto: Math.max(1, parseFloat(precio.value) || 80),
+      };
       cerrar();
       try {
         await db.editarConfig(cambios);
@@ -269,7 +297,7 @@ function ajustes() {
       } catch (err) { toast(mensaje(err), 'error'); }
     },
   },
-    h('div', { class: 'fila2' }, campo('Fecha de la boda', fecha), campo('Cubiertos previstos', cub)),
+    h('div', { class: 'fila3' }, campo('Fecha de la boda', fecha), campo('Cubiertos previstos', cub), campo('Precio del cubierto (€)', precio)),
     h('div', { class: 'bloque' },
       h('h3', null, 'Código para invitar a tu pareja'),
       h('div', { class: 'codigo' }, c.codigo),
@@ -288,9 +316,9 @@ function ajustes() {
       }, 'Descargar copia (JSON)')),
     h('div', { class: 'bloque' },
       h('h3', null, 'Importar desde un archivo'),
-      h('p', { class: 'ayuda' }, 'Para cargar tu Excel ya convertido (boda-import.json) o restaurar una copia.'),
+      h('p', { class: 'ayuda' }, 'Para cargar tu Excel ya convertido (boda-import.json, boda-gastos.json) o restaurar una copia.'),
       archivo,
-      h('label', { class: 'chk' }, reemplazar, 'Borrar antes lo que haya (sustituir)'),
+      h('label', { class: 'chk' }, reemplazar, 'Borrar antes lo que haya de esos apartados (sustituir)'),
       h('p', { class: 'ayuda' }, 'Si lo dejas sin marcar, se AÑADE a lo que ya hay.')),
     h('div', { class: 'acciones' }, h('span', { class: 'espacio' }),
       h('button', { type: 'button', class: 'btn', onclick: () => cerrar() }, 'Cancelar'),
@@ -348,7 +376,7 @@ async function entrada(user) {
 function salida() {
   state.user = null;
   state.config = null;
-  Object.assign(state, { tareas: [], invitados: [], mesas: [] });
+  Object.assign(state, { tareas: [], invitados: [], mesas: [], gastos: [], pagos: [], cobros: [] });
   main = null;
   nav = null;
   if (quitarRealtime) { quitarRealtime(); quitarRealtime = null; }
@@ -376,4 +404,5 @@ async function arrancar() {
 }
 
 window.addEventListener('hashchange', pintarVista);
+if (window.matchMedia) window.matchMedia('(max-width: 860px)').addEventListener('change', pintarVista);
 arrancar();

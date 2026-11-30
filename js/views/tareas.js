@@ -1,7 +1,8 @@
 import { h, modal, campo, fmtFecha } from '../ui.js';
-import { AREAS, diasHasta, norm } from '../logic.js';
+import { AREAS, BLOQUES, bloqueDeArea, diasHasta, norm } from '../logic.js';
 
-const f = { vista: 'tablero', area: '', quien: '', q: '', ocultarHechas: false };
+const esMovil = () => !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
+const f = { vista: esMovil() ? 'lista' : 'tablero', bloque: 'todo', area: '', quien: '', q: '', ocultarHechas: false };
 const COLS = [['pendiente', 'Pendiente'], ['en_curso', 'En curso'], ['hecho', 'Hecho']];
 const RESP = { nosotros: '🙋 Nosotros', delegada: '👤 Delegada', sin_asignar: '❓ Sin asignar' };
 
@@ -10,8 +11,11 @@ function respTexto(t) {
   return RESP[t.responsable_tipo] || RESP.nosotros;
 }
 
+const enBloque = (t) => f.bloque === 'todo' || (t.bloque || 'general') === f.bloque;
+
 function visibles(ts) {
   return ts.filter((t) =>
+    enBloque(t) &&
     (!f.area || t.area === f.area) &&
     (!f.quien || (f.quien === 'sin_avisar' ? t.responsable_tipo === 'delegada' && !t.avisado && t.estado !== 'hecho' : t.responsable_tipo === f.quien)) &&
     (!f.ocultarHechas || t.estado !== 'hecho') &&
@@ -124,12 +128,13 @@ export function render(ctx) {
 
   const areasSel = [...new Set([...AREAS, ...state.tareas.map((t) => t.area)])];
   const nuevoTitulo = h('input', { type: 'text', placeholder: 'Nueva tarea… (Enter para añadir)', maxlength: '200' });
-  const nuevoArea = h('select', null, areasSel.map((a) => h('option', { value: a }, a)));
+  const nuevoArea = h('select', { 'aria-label': 'Área' }, areasSel.map((a) => h('option', { value: a }, a)));
   const anadir = () => {
     const titulo = nuevoTitulo.value.trim();
     if (!titulo) return;
     nuevoTitulo.value = '';
-    A.crear('tareas', { titulo, area: nuevoArea.value });
+    const bloque = f.bloque === 'todo' ? bloqueDeArea(nuevoArea.value) : f.bloque;
+    A.crear('tareas', { titulo, area: nuevoArea.value, bloque });
   };
   nuevoTitulo.addEventListener('keydown', (e) => { if (e.key === 'Enter') anadir(); });
 
@@ -138,7 +143,23 @@ export function render(ctx) {
     onclick: () => { f.vista = v; ctx.repintar(); },
   }, txt);
 
+  const conteo = (b) => {
+    const ts = b === 'todo' ? state.tareas : state.tareas.filter((t) => (t.bloque || 'general') === b);
+    return [ts.filter((t) => t.estado !== 'hecho').length, ts.length];
+  };
+  const selector = h('div', { class: 'bloques', role: 'tablist' },
+    [...BLOQUES, ['todo', 'Todo']].map(([b, nombre]) => {
+      const [pend, tot] = conteo(b);
+      return h('button', {
+        class: `bloque-btn${f.bloque === b ? ' on' : ''}`,
+        role: 'tab',
+        'aria-selected': String(f.bloque === b),
+        onclick: () => { f.bloque = b; ctx.repintar(); },
+      }, nombre, h('small', null, `${pend}/${tot}`));
+    }));
+
   cont.append(
+    selector,
     h('div', { class: 'barra' },
       h('div', { class: 'alta-rapida' }, nuevoTitulo, nuevoArea,
         h('button', { class: 'btn primario', onclick: anadir }, 'Añadir'),
@@ -167,7 +188,7 @@ export function editarTarea(t, ctx) {
   const nueva = !t;
   const base = t || {
     titulo: '', area: AREAS[0], estado: 'pendiente', responsable_tipo: 'nosotros', responsable_nombre: '', prioridad: 'media',
-    fecha_limite: null, notas: '', fase: '', categoria: '', detalle: '', suplente: '', telefono: '', cuando: '', lectura: '', avisado: false,
+    bloque: f.bloque === 'todo' ? 'general' : f.bloque, fecha_limite: null, notas: '', fase: '', categoria: '', detalle: '', suplente: '', telefono: '', cuando: '', lectura: '', avisado: false,
   };
   const areas = [...new Set([...AREAS, ...state.tareas.map((x) => x.area)])];
   const nombres = [...new Set(state.tareas.flatMap((x) => [x.responsable_nombre, x.suplente]).filter(Boolean))];
@@ -187,6 +208,7 @@ export function editarTarea(t, ctx) {
   const prio = h('select', { value: base.prioridad },
     h('option', { value: 'alta' }, 'Alta'), h('option', { value: 'media' }, 'Media'), h('option', { value: 'baja' }, 'Baja'));
   const fecha = h('input', { type: 'date', value: base.fecha_limite || '' });
+  const bloque = h('select', { value: base.bloque || 'general' }, BLOQUES.map(([v, l]) => h('option', { value: v }, l)));
   const fase = txt(base.fase, 60);
   const categoria = txt(base.categoria, 60);
   const cuando = txt(base.cuando, 100, { placeholder: 'Hora o momento' });
@@ -212,6 +234,7 @@ export function editarTarea(t, ctx) {
       titulo: tt,
       area: area.value.trim() || 'Otros',
       estado: estado.value,
+      bloque: bloque.value,
       responsable_tipo: tipo.value,
       responsable_nombre: deleg ? nombre.value.trim() : '',
       suplente: deleg ? suplente.value.trim() : '',
@@ -232,7 +255,8 @@ export function editarTarea(t, ctx) {
 
   const form = h('form', { class: 'form', onsubmit: guardar },
     campo('Tarea', titulo),
-    h('div', { class: 'fila2' }, campo('Área', area), campo('Estado', estado)),
+    h('div', { class: 'fila2' }, campo('Área', area), campo('Bloque', bloque)),
+    campo('Estado', estado),
     campo('Responsable', tipo),
     bloqueDeleg,
     h('div', { class: 'fila2' }, campo('Prioridad', prio), campo('Fecha límite', fecha)),

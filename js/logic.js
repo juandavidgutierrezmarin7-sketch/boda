@@ -242,3 +242,44 @@ export function csvCelda(v) {
   const s = String(v ?? '');
   return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
+
+// ---------- Gastos ----------
+export const redondea = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+export const eur = (n) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n) || 0);
+export const num2 = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 2 }).format(Number(n) || 0);
+
+export function resumenGastos(cats, pagos, cobros, precio) {
+  const suma = (xs) => redondea(xs.reduce((s, x) => s + Number(x.importe || 0), 0));
+  const previsto = redondea(cats.reduce((s, c) => s + Number(c.previsto || 0), 0));
+  const pagado = suma(pagos);
+  const recibido = suma(cobros);
+  const ids = new Set(cats.map((c) => c.id));
+  const filas = cats.map((c) => {
+    const ps = pagos.filter((p) => p.categoria_id === c.id);
+    const pag = suma(ps);
+    const prev = redondea(c.previsto);
+    return { cat: c, previsto: prev, pagado: pag, pendiente: redondea(prev - pag), pct: prev > 0 ? pag / prev : null, nPagos: ps.length };
+  });
+  const sueltos = pagos.filter((p) => !p.categoria_id || !ids.has(p.categoria_id));
+  if (sueltos.length) {
+    const s = suma(sueltos);
+    filas.push({ cat: null, previsto: 0, pagado: s, pendiente: redondea(-s), pct: null, nPagos: sueltos.length });
+  }
+  return {
+    previsto, pagado, pendiente: redondea(previsto - pagado), recibido, neto: redondea(pagado - recibido), filas,
+    cubiertosCobrados: Number(precio) > 0 ? redondea(recibido / Number(precio)) : 0,
+  };
+}
+
+// Equivalente en cubiertos de un cobro (160 € / 80 € = 2; 200 € = 2,5).
+export const cubiertosDe = (importe, precio) => (Number(precio) > 0 ? redondea(Number(importe) / Number(precio)) : 0);
+
+// Bloques del tablero de tareas (interruptor Ceremonia / Convite / Viaje / General).
+export const BLOQUES = [['ceremonia', 'Ceremonia'], ['convite', 'Convite'], ['viaje', 'Viaje de novios'], ['general', 'General']];
+export function bloqueDeArea(area) {
+  const a = norm(area || '');
+  if (a === 'misa' || a.includes('ceremonia')) return 'ceremonia';
+  if (a === 'convite') return 'convite';
+  if (a.includes('luna de miel') || a.includes('viaje')) return 'viaje';
+  return 'general';
+}

@@ -1,3 +1,4 @@
 boda-import.json
+boda-gastos.json
 *.xlsx
-boda-copia-*.json
+node_modules

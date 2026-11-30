@@ -5,9 +5,12 @@ const f = { q: '', grupo: '', filtro: '' };
 const CONF = { si: 'Sí', pendiente: 'No sé', no: 'No' };
 const TRES = ['Si', 'No', 'No sé'];
 const MENUS = ['Adulto', 'Infantil'];
+const COLS = ['Nº', 'Nombre', 'Grupo', 'Asist. ceremonia', 'Invitación', 'Asist. convite', 'Puede pagar', 'Prioridad', 'Menú',
+  'Detalle para', 'Detalle personalizado', 'Detalle listo', 'Dieta / alergia', 'Notas dieta', 'Necesidad especial',
+  'Preferencias de mesa', 'MESA', 'Capitán', 'Cubierto', ''];
 
 function pasa(i, mesas) {
-  if (f.q && !norm(`${i.nombre} ${i.grupo} ${i.intolerancias} ${i.necesidad_especial} ${i.pref_mesa}`).includes(norm(f.q))) return false;
+  if (f.q && !norm(`${i.nombre} ${i.grupo} ${i.intolerancias} ${i.notas_dieta} ${i.necesidad_especial} ${i.pref_mesa} ${i.detalle_para}`).includes(norm(f.q))) return false;
   if (f.grupo && (i.grupo || '(sin grupo)') !== f.grupo) return false;
   const ids = new Set(mesas.map((m) => m.id));
   switch (f.filtro) {
@@ -25,9 +28,12 @@ function pasa(i, mesas) {
 }
 
 function selectDe(opciones, valor, alCambiar, etiqueta) {
+  const ops = opciones.some(([v]) => v === valor) || valor === undefined || valor === null ? opciones : [...opciones, [valor, valor]];
   return h('select', { value: valor, 'aria-label': etiqueta, onchange: (e) => alCambiar(e.target.value) },
-    opciones.map(([v, l]) => h('option', { value: v }, l)));
+    ops.map(([v, l]) => h('option', { value: v }, l)));
 }
+
+const esMovil = () => !!(window.matchMedia && window.matchMedia('(max-width: 860px)').matches);
 
 export function render(ctx) {
   const { state, A } = ctx;
@@ -35,6 +41,10 @@ export function render(ctx) {
   const resumenEl = h('div', { class: 'mini-resumen' });
   const tbody = h('tbody');
   const contador = h('span', { class: 'contador' });
+  const tabla = h('div', { class: 'tabla-scroll tabla-ancha' },
+    h('table', { class: 'tabla' },
+      h('thead', null, h('tr', null, COLS.map((t, k) => h('th', { class: k === 0 ? 'sticky-1' : k === 1 ? 'sticky-2' : '' }, t)))),
+      tbody));
 
   const pintarResumen = () => {
     const r = resumenInvitados(state.invitados, state.mesas);
@@ -52,48 +62,102 @@ export function render(ctx) {
   const opcionesMesa = () => [['', '— Sin mesa —'],
     ...state.mesas.map((m) => [m.id, `${m.nombre} (${ocupacion(m, state.invitados)}/${m.capacidad})`])];
 
+  const campoTxt = (i, clave, etiqueta, max = 120, extra = {}) => h('input', {
+    type: 'text', value: i[clave] || '', maxlength: String(max), 'aria-label': etiqueta, ...extra,
+    onchange: (e) => silencioso(i.id, { [clave]: e.target.value.trim() }),
+  });
+  const mesaDe = (i) => state.mesas.find((m) => m.id === i.mesa_id);
+  const esCapitan = (i) => state.mesas.some((m) => m.capitan_id === i.id);
+  const ponerCapitan = (i, on) => {
+    const m = mesaDe(i);
+    if (!m) { toast('Primero asígnale una mesa'); ctx.repintar(); return; }
+    A.editar('mesas', m.id, { capitan_id: on ? i.id : null });
+  };
+  const botones = (i) => h('span', { class: 'nowrap' },
+    h('button', { class: 'icono', type: 'button', title: 'Editar', 'aria-label': 'Editar', onclick: () => editarInvitado(i, ctx) }, '✎'),
+    h('button', {
+      class: 'icono', type: 'button', title: 'Borrar invitado', 'aria-label': 'Borrar invitado',
+      onclick: () => { if (confirm(`¿Borrar a ${i.nombre}?`)) A.borrar('invitados', i.id); },
+    }, '🗑'));
+  const selNombre = (i) => h('input', {
+    type: 'text', value: i.nombre, maxlength: '120', 'aria-label': 'Nombre',
+    onchange: (e) => { const v = e.target.value.trim(); if (v) silencioso(i.id, { nombre: v }); else e.target.value = i.nombre; },
+  });
+  const selCer = (i) => selectDe(TRES.map((v) => [v, v === 'Si' ? 'Sí' : v]), i.asiste_ceremonia, (v) => silencioso(i.id, { asiste_ceremonia: v }), 'Ceremonia');
+  const selConv = (i) => selectDe(Object.entries(CONF), i.confirmado, (v) => A.editar('invitados', i.id, { confirmado: v }), 'Convite');
+  const selMenu = (i) => selectDe(MENUS.map((m) => [m, m]), i.menu || 'Adulto', (v) => silencioso(i.id, { menu: v }), 'Menú');
+  const selMesa = (i) => selectDe(opcionesMesa(), i.mesa_id || '', (v) => A.mover(i.id, v || null), 'Mesa');
+
   const filaInv = (i) => h('tr', { class: !cubierto(i) ? 'no-viene' : '' },
-    h('td', { class: 'num' }, i.numero ?? ''),
-    h('td', null, h('input', {
-      type: 'text', value: i.nombre, maxlength: '120', 'aria-label': 'Nombre',
-      onchange: (e) => { const v = e.target.value.trim(); if (v) silencioso(i.id, { nombre: v }); else e.target.value = i.nombre; },
-    })),
+    h('td', { class: 'num sticky-1' }, i.numero ?? ''),
+    h('td', { class: 'sticky-2' }, selNombre(i)),
     h('td', null, h('input', {
       type: 'text', value: i.grupo, list: 'dl-grupos', maxlength: '60', 'aria-label': 'Grupo',
       onchange: (e) => A.editar('invitados', i.id, { grupo: e.target.value.trim() }),
     })),
-    h('td', null, selectDe(TRES.map((v) => [v, v === 'Si' ? 'Sí' : v]), i.asiste_ceremonia, (v) => silencioso(i.id, { asiste_ceremonia: v }), 'Ceremonia')),
-    h('td', null, selectDe(Object.entries(CONF), i.confirmado, (v) => A.editar('invitados', i.id, { confirmado: v }), 'Convite')),
-    h('td', null, selectDe(MENUS.map((m) => [m, m]), i.menu || 'Adulto', (v) => silencioso(i.id, { menu: v }), 'Menú')),
-    h('td', null, selectDe(opcionesMesa(), i.mesa_id || '', (v) => A.mover(i.id, v || null), 'Mesa')),
-    h('td', null, h('input', {
-      type: 'text', value: i.intolerancias, maxlength: '300', placeholder: '—', 'aria-label': 'Dieta o alergia',
-      onchange: (e) => silencioso(i.id, { intolerancias: e.target.value.trim() }),
+    h('td', null, selCer(i)),
+    h('td', null, campoTxt(i, 'invitacion', 'Invitación', 60)),
+    h('td', null, selConv(i)),
+    h('td', null, campoTxt(i, 'puede_pagar', 'Puede pagar', 20)),
+    h('td', null, campoTxt(i, 'prioridad', 'Prioridad', 20)),
+    h('td', null, selMenu(i)),
+    h('td', null, campoTxt(i, 'detalle_para', 'Detalle para', 30)),
+    h('td', null, campoTxt(i, 'detalle_personalizado', 'Detalle personalizado', 300)),
+    h('td', null, campoTxt(i, 'detalle_listo', 'Detalle listo', 30)),
+    h('td', null, campoTxt(i, 'intolerancias', 'Dieta o alergia', 300, { placeholder: '—' })),
+    h('td', null, campoTxt(i, 'notas_dieta', 'Notas dieta', 300, { placeholder: '—' })),
+    h('td', null, campoTxt(i, 'necesidad_especial', 'Necesidad especial', 200, { placeholder: '—' })),
+    h('td', null, campoTxt(i, 'pref_mesa', 'Preferencias de mesa', 300, { placeholder: '—' })),
+    h('td', null, selMesa(i)),
+    h('td', { class: 'centro' }, h('input', {
+      type: 'checkbox', checked: esCapitan(i), 'aria-label': 'Capitán de mesa',
+      onchange: (e) => ponerCapitan(i, e.target.checked),
     })),
-    h('td', { class: 'centro nowrap' },
-      h('button', { class: 'icono', type: 'button', title: 'Ver y editar todos los datos', 'aria-label': 'Editar', onclick: () => editarInvitado(i, ctx) }, '✎'),
-      h('button', {
-        class: 'icono', type: 'button', title: 'Borrar invitado', 'aria-label': 'Borrar invitado',
-        onclick: () => { if (confirm(`¿Borrar a ${i.nombre}?`)) A.borrar('invitados', i.id); },
-      }, '🗑')));
+    h('td', { class: 'centro' }, cubierto(i) ? '✓' : '—'),
+    h('td', { class: 'centro' }, botones(i)));
 
+  const tarjetaInv = (i) => {
+    const m = mesaDe(i);
+    const extra = [i.intolerancias, i.notas_dieta, i.necesidad_especial].filter((x) => (x || '').trim());
+    return h('div', { class: `inv-card${!cubierto(i) ? ' no-viene' : ''}` },
+      h('div', { class: 'inv-cab' },
+        h('span', { class: 'num' }, i.numero ?? ''), selNombre(i), botones(i)),
+      h('div', { class: 'inv-sub' }, i.grupo || '(sin grupo)', i.menu === 'Infantil' ? ' · 🧒 infantil' : '', esCapitan(i) ? ' · ⭐ capitán' : ''),
+      h('div', { class: 'inv-sels' },
+        h('label', null, h('small', null, 'Convite'), selConv(i)),
+        h('label', null, h('small', null, 'Ceremonia'), selCer(i)),
+        h('label', { class: 'ancho' }, h('small', null, 'Mesa'), selMesa(i))),
+      extra.length ? h('div', { class: 'inv-nota' }, `🍽 ${extra.join(' · ')}`) : null,
+      i.pref_mesa ? h('div', { class: 'inv-nota' }, `🪑 ${i.pref_mesa}`) : null,
+      m ? null : (cubierto(i) ? h('div', { class: 'inv-nota aviso' }, 'Sin mesa') : null));
+  };
+
+  const cards = h('div', { class: 'inv-cards' });
   const pintar = () => {
     const lista = state.invitados.filter((i) => pasa(i, state.mesas));
     contador.textContent = `${lista.length} de ${state.invitados.length}`;
-    tbody.replaceChildren(...lista.map(filaInv));
-    if (!lista.length) tbody.append(h('tr', null, h('td', { colspan: '9', class: 'vacio' },
-      state.invitados.length ? 'No hay invitados con esos filtros.' : 'Todavía no hay invitados. Importa tu Excel desde ⚙ Ajustes, o usa «Importar» (pegar filas) o «+ Invitado».')));
+    const vacio = state.invitados.length
+      ? 'No hay invitados con esos filtros.'
+      : 'Todavía no hay invitados. Importa tu Excel desde ⚙ Ajustes, o usa «Importar» (pegar filas) o «+ Invitado».';
+    if (esMovil()) {
+      tabla.style.display = 'none'; cards.style.display = '';
+      cards.replaceChildren(...(lista.length ? lista.map(tarjetaInv) : [h('p', { class: 'vacio' }, vacio)]));
+    } else {
+      cards.style.display = 'none'; tabla.style.display = '';
+      tbody.replaceChildren(...lista.map(filaInv));
+      if (!lista.length) tbody.append(h('tr', null, h('td', { colspan: String(COLS.length), class: 'vacio' }, vacio)));
+    }
   };
 
   const grupos = [...new Set(state.invitados.map((i) => i.grupo || '(sin grupo)'))].sort((a, b) => a.localeCompare(b, 'es'));
 
   const exportar = () => {
     const nom = new Map(state.mesas.map((m) => [m.id, m.nombre]));
-    const cab = ['Nº', 'Nombre', 'Grupo', 'Ceremonia', 'Invitación', 'Convite', 'Menú', 'Mesa', 'Dieta / alergia', 'Necesidad especial',
-      'Puede pagar', 'Prioridad', 'Preferencias de mesa', 'Detalle para', 'Detalle personalizado', 'Detalle listo'];
-    const filas = state.invitados.map((i) => [i.numero ?? '', i.nombre, i.grupo, i.asiste_ceremonia, i.invitacion, CONF[i.confirmado], i.menu,
-      nom.get(i.mesa_id) || '', i.intolerancias, i.necesidad_especial, i.puede_pagar, i.prioridad, i.pref_mesa, i.detalle_para,
-      i.detalle_personalizado, i.detalle_listo]);
+    const cab = COLS.slice(0, -1);
+    const filas = state.invitados.map((i) => [i.numero ?? '', i.nombre, i.grupo, i.asiste_ceremonia, i.invitacion, CONF[i.confirmado],
+      i.puede_pagar, i.prioridad, i.menu, i.detalle_para, i.detalle_personalizado, i.detalle_listo, i.intolerancias, i.notas_dieta,
+      i.necesidad_especial, i.pref_mesa, nom.get(i.mesa_id) || '', state.mesas.some((m) => m.capitan_id === i.id) ? 'Sí' : '',
+      cubierto(i) ? 'Sí' : 'No']);
     const csv = [cab, ...filas].map((r) => r.map(csvCelda).join(';')).join('\r\n');
     descargar('invitados.csv', `﻿${csv}`, 'text/csv;charset=utf-8');
   };
@@ -121,11 +185,8 @@ export function render(ctx) {
         h('button', { class: 'btn', onclick: () => importar(ctx) }, 'Importar (pegar)'),
         h('button', { class: 'btn', onclick: exportar }, 'Exportar CSV'))),
     resumenEl,
-    h('div', { class: 'tabla-scroll' },
-      h('table', { class: 'tabla' },
-        h('thead', null, h('tr', null,
-          ['Nº', 'Nombre', 'Grupo', 'Ceremonia', 'Convite', 'Menú', 'Mesa', 'Dieta / alergia', ''].map((t) => h('th', null, t)))),
-        tbody)),
+    tabla,
+    cards,
     h('datalist', { id: 'dl-grupos' }, [...new Set(state.invitados.map((i) => i.grupo).filter(Boolean))].map((g) => h('option', { value: g }))));
   pintarResumen();
   pintar();
@@ -142,7 +203,7 @@ export function editarInvitado(inv, ctx) {
   const b = inv || {
     nombre: '', grupo: '', asiste_ceremonia: 'No sé', invitacion: '', confirmado: 'pendiente', menu: 'Adulto', puede_pagar: '',
     prioridad: '', intolerancias: '', necesidad_especial: '', pref_mesa: '', detalle_para: '', detalle_personalizado: '',
-    detalle_listo: '', notas: '', mesa_id: null,
+    detalle_listo: '', notas_dieta: '', notas: '', mesa_id: null,
   };
   const txt = (v, max = 120, extra = {}) => h('input', { type: 'text', value: v || '', maxlength: String(max), ...extra });
   const nombre = txt(b.nombre, 120, { required: true });
@@ -156,6 +217,8 @@ export function editarInvitado(inv, ctx) {
   const prio = txt(b.prioridad, 20);
   const intol = txt(b.intolerancias, 300);
   const nec = txt(b.necesidad_especial, 200);
+  const notasDieta = txt(b.notas_dieta, 300);
+  const capitan = h('input', { type: 'checkbox', checked: !nuevo && state.mesas.some((m) => m.capitan_id === inv.id) });
   const pref = txt(b.pref_mesa, 300, { placeholder: 'Sentar con / no sentar con…' });
   const detPara = txt(b.detalle_para, 30);
   const detPers = txt(b.detalle_personalizado, 300);
@@ -171,7 +234,7 @@ export function editarInvitado(inv, ctx) {
       const datos = {
         nombre: n, grupo: grupo.value.trim(), asiste_ceremonia: cer.value, confirmado: conv.value, menu: menu.value,
         invitacion: inv_.value.trim(), puede_pagar: pagar.value.trim(), prioridad: prio.value.trim(),
-        intolerancias: intol.value.trim(), necesidad_especial: nec.value.trim(), pref_mesa: pref.value.trim(),
+        intolerancias: intol.value.trim(), notas_dieta: notasDieta.value.trim(), necesidad_especial: nec.value.trim(), pref_mesa: pref.value.trim(),
         detalle_para: detPara.value.trim(), detalle_personalizado: detPers.value.trim(), detalle_listo: detListo.value.trim(),
         notas: notas.value.trim(),
       };
@@ -180,14 +243,20 @@ export function editarInvitado(inv, ctx) {
       else {
         A.editar('invitados', inv.id, datos);
         if ((mesa.value || null) !== (inv.mesa_id || null)) A.mover(inv.id, mesa.value || null);
+        const m = state.mesas.find((x) => x.id === (mesa.value || null));
+        const era = state.mesas.find((x) => x.capitan_id === inv.id);
+        if (capitan.checked && m && m.capitan_id !== inv.id) A.editar('mesas', m.id, { capitan_id: inv.id });
+        else if (!capitan.checked && era) A.editar('mesas', era.id, { capitan_id: null });
       }
     },
   },
     h('div', { class: 'fila2' }, campo('Nombre', nombre), campo('Grupo', grupo)),
     h('div', { class: 'fila3' }, campo('Ceremonia', cer), campo('Convite', conv), campo('Menú', menu)),
     h('div', { class: 'fila2' }, campo('Mesa', mesa), campo('Invitación', inv_)),
-    h('div', { class: 'fila2' }, campo('Dieta / alergia', intol), campo('Necesidad especial', nec)),
+    h('div', { class: 'fila2' }, campo('Dieta / alergia', intol), campo('Notas dieta', notasDieta)),
+    campo('Necesidad especial', nec),
     campo('Preferencias de mesa', pref),
+    nuevo ? null : h('label', { class: 'chk' }, capitan, 'Capitán de su mesa'),
     h('div', { class: 'fila2' }, campo('Puede pagar', pagar), campo('Prioridad', prio)),
     h('div', { class: 'fila3' }, campo('Detalle para', detPara), campo('Detalle personalizado', detPers), campo('Detalle listo', detListo)),
     campo('Notas', notas),

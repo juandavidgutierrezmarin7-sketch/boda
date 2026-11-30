@@ -195,20 +195,115 @@ main#vista { max-width: 1280px; margin: 0 auto; padding: 16px; }
 .mesa-pie { font-size: .78rem; color: var(--mut); }
 .mesa.e-over .mesa-pie { color: var(--rojo); font-weight: 700; }
 
-/* Móvil */
+/* Bloques de tareas (interruptor) */
+.bloques { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+.bloques::-webkit-scrollbar { display: none; }
+.bloque-btn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; min-height: 44px; border: 1px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; font-weight: 600; color: var(--mut); }
+.bloque-btn small { font-weight: 600; background: #f1e4d8; border-radius: 999px; padding: 1px 8px; color: #6b5a50; }
+.bloque-btn.on { background: var(--acento); border-color: var(--acento); color: #fff; }
+.bloque-btn.on small { background: rgba(255, 255, 255, .25); color: #fff; }
+
+/* Invitados: tabla ancha con columnas fijas y tarjetas en móvil */
+.tabla-ancha .tabla { min-width: 2300px; }
+.tabla-ancha .tabla td input[type=text] { min-width: 120px; }
+.tabla-ancha .tabla td select { min-width: 90px; }
+.tabla .sticky-1, .tabla .sticky-2 { position: sticky; background: #fff; z-index: 2; }
+.tabla th.sticky-1, .tabla th.sticky-2 { background: #f4ece4; z-index: 3; }
+.tabla .sticky-1 { left: 0; min-width: 44px; width: 44px; }
+.tabla .sticky-2 { left: 44px; min-width: 170px; box-shadow: 2px 0 0 var(--line); }
+.inv-cards { display: grid; gap: 10px; }
+.inv-card { background: var(--card); border-radius: var(--radio); box-shadow: var(--sombra); padding: 10px 12px; display: grid; gap: 8px; border-left: 5px solid var(--hecho); }
+.inv-card.no-viene { opacity: .55; border-left-color: var(--line); }
+.inv-cab { display: flex; align-items: center; gap: 8px; }
+.inv-cab .num { color: var(--mut); min-width: 26px; text-align: right; }
+.inv-cab input { flex: 1; font-weight: 600; }
+.inv-sub { color: var(--mut); font-size: .85rem; }
+.inv-sels { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.inv-sels label { display: grid; gap: 2px; }
+.inv-sels small { color: var(--mut); font-size: .75rem; }
+.inv-sels .ancho { grid-column: 1 / -1; }
+.inv-nota { font-size: .85rem; color: #6b5a50; }
+.inv-nota.aviso { color: var(--rojo); font-weight: 700; }
+
+/* Mesas: Mesa 0 anclada, resaltado de búsqueda y lista para mover */
+.panel-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cerrar-hoja, .barra-cero { display: none; }
+.chip.hit { outline: 2px solid var(--acento); background: #fdeef3; }
+.lista-mesas { display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
+.opcion-mesa { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; text-align: left; }
+.opcion-mesa small { color: var(--mut); }
+.opcion-mesa:hover { border-color: var(--acento); }
+.opcion-mesa.actual { background: #fdeef3; border-color: var(--acento); font-weight: 700; }
+.opcion-mesa.llena small { color: var(--rojo); }
+.opcion-mesa.cero { background: #f4f8fd; border-color: #bcd3ee; }
+
+/* Gastos */
+.kpis-gastos { grid-template-columns: repeat(6, 1fr); }
+.kpis-gastos .kpi b { font-size: 1.15rem; }
+.gasto-lista { display: grid; gap: 10px; margin: 12px 0; }
+.gasto-fila { background: var(--card); border-radius: var(--radio); box-shadow: var(--sombra); padding: 10px 12px; display: grid; gap: 6px; }
+.gasto-cab { display: flex; gap: 8px; align-items: center; }
+.gasto-cab input[type=text] { flex: 1; font-weight: 600; }
+.gasto-cab input[type=number] { width: 120px; text-align: right; }
+.gasto-suelto { flex: 1; font-style: italic; color: var(--mut); }
+.gasto-nums { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .88rem; color: #6b5a50; }
+.gasto-nums .neg, .gasto-nums .neg b { color: var(--rojo); }
+.v-verde { background: var(--hecho); }
+.v-rojo { background: var(--rojo); }
+.mov-lista { display: grid; gap: 8px; margin-top: 12px; }
+.mov { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--card); border-radius: var(--radio); box-shadow: var(--sombra); padding: 10px 14px; cursor: pointer; }
+.mov-main { min-width: 0; }
+.mov-imp { white-space: nowrap; font-size: 1.05rem; }
+.mov-imp.pos { color: var(--hecho); }
+.alta-pago input[type=date], .alta-pago input[type=number] { flex: 0 1 150px; }
+.equiv { align-self: center; color: var(--mut); }
+.precio-cubierto { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.precio-cubierto label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.precio-cubierto input { width: 110px; }
+
+/* Móvil: navegación abajo, hojas inferiores, controles grandes */
 @media (max-width: 860px) {
-  .kpis { grid-template-columns: repeat(3, 1fr); }
-  .fila3 { grid-template-columns: 1fr; }
-  .cols, .mesas-layout { grid-template-columns: 1fr; }
-  .panel-sin-mesa { position: static; max-height: 360px; }
-  .tablero { grid-template-columns: 1fr; }
-  .nav .txt { display: none; }
-  .nav a { padding: 8px 12px; font-size: 1.2rem; }
+  body { padding-bottom: 76px; }
+  .cab { backdrop-filter: none; background: var(--bg); padding: 6px 10px; justify-content: flex-end; }
   .marca { display: none; }
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; gap: 0; justify-content: space-around; background: #fff; border-top: 1px solid var(--line); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 14px rgba(58, 47, 42, .08); }
+  .nav a { flex: 1; flex-direction: column; gap: 0; border-radius: 10px; padding: 6px 2px; min-height: 52px; justify-content: center; font-size: .7rem; text-align: center; }
+  .nav a .ico { font-size: 1.35rem; line-height: 1.2; }
+  .nav .txt { display: block; }
+  .nav a.on { background: #fdeef3; color: var(--acento); }
+
+  input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input[type=date], select, textarea { font-size: 16px; padding: 10px 12px; min-height: 44px; }
+  .btn { min-height: 44px; }
+  .icono { min-width: 44px; min-height: 44px; }
+  .chk input { width: 22px; height: 22px; }
+
+  .kpis, .kpis-gastos { grid-template-columns: repeat(3, 1fr); }
+  .fila3 { grid-template-columns: 1fr; }
+  .cols { grid-template-columns: 1fr; }
+  .tablero { grid-template-columns: 1fr; }
   .hero-prog { text-align: left; }
+  .tabla-scroll { max-height: none; }
+
+  /* modales como hoja inferior */
+  .modal-fondo { place-items: end center; padding: 0; }
+  .modal { max-width: none; border-radius: 18px 18px 0 0; max-height: 90vh; padding-bottom: env(safe-area-inset-bottom); }
+
+  /* Mesas: Mesa 0 siempre a mano */
+  .mesas-layout { grid-template-columns: 1fr; padding-bottom: 56px; }
+  .rejilla-mesas { grid-template-columns: 1fr; }
+  .chip { padding: 8px 12px; font-size: .95rem; min-height: 40px; cursor: pointer; }
+  .barra-cero { display: flex; align-items: center; justify-content: center; position: fixed; left: 10px; right: 10px; bottom: calc(66px + env(safe-area-inset-bottom)); z-index: 35; min-height: 48px; border: 0; border-radius: 999px; background: var(--acento); color: #fff; font-weight: 700; font-size: 1rem; box-shadow: 0 6px 20px rgba(154, 58, 88, .45); cursor: pointer; }
+  .barra-cero.aviso:not(.on) { background: var(--pend); }
+  .barra-cero.on { background: #3a2f2a; }
+  .panel-sin-mesa { display: none; position: fixed; left: 0; right: 0; bottom: calc(126px + env(safe-area-inset-bottom)); top: auto; z-index: 34; max-height: 52vh; border-radius: 18px 18px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, .25); overflow: auto; grid-template-rows: none; border: 0; }
+  .panel-sin-mesa.abierto { display: grid; }
+  .cerrar-hoja { display: inline-flex; align-items: center; }
+  .panel-sin-mesa .ayuda { display: none; }
+  .gasto-cab input[type=number] { width: 104px; }
 }
 @media (max-width: 520px) {
-  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .kpis, .kpis-gastos { grid-template-columns: repeat(2, 1fr); }
   .fila2 { grid-template-columns: 1fr; }
   main#vista { padding: 10px; }
+  .alta-pago input[type=date], .alta-pago input[type=number] { flex: 1 1 100%; }
 }

@@ -1,5 +1,5 @@
 import { h, fmtFecha } from '../ui.js';
-import { resumenTareas, urgentes, motivo, resumenInvitados, ocupacion, estadoMesa } from '../logic.js';
+import { resumenTareas, urgentes, motivo, resumenInvitados, ocupacion, estadoMesa, resumenGastos, eur, num2 } from '../logic.js';
 import { editarTarea } from './tareas.js';
 
 const pct = (a, b) => (b ? Math.round((a * 100) / b) : 0);
@@ -24,6 +24,9 @@ export function render(ctx) {
   const ri = resumenInvitados(state.invitados, state.mesas);
   const dias = state.config ? Math.ceil((new Date(`${state.config.fecha_boda}T12:00:00`) - hoy) / 86400000) : null;
   const objetivo = state.config ? state.config.cubiertos_objetivo : 0;
+
+  const precio = Number(state.config?.precio_cubierto) || 80;
+  const rg = resumenGastos(state.gastos, state.pagos, state.cobros, precio);
 
   const urg = urgentes(state.tareas, hoy, 8);
   const lista = urg.length
@@ -87,5 +90,14 @@ export function render(ctx) {
             h('li', { class: ri.sinMesa ? 'aviso' : '' }, h('b', null, ri.sinMesa), ' invitados sin mesa'),
             h('li', null, h('b', null, huecos), ' huecos libres'),
             h('li', { class: mesasLlenas.length ? 'aviso' : '' }, h('b', null, mesasLlenas.length), ' mesas pasadas de aforo')),
-          h('button', { class: 'btn', onclick: () => ir('mesas') }, 'Ir a las mesas')))));
+          h('button', { class: 'btn', onclick: () => ir('mesas') }, 'Ir a las mesas')),
+        h('section', { class: 'tarjeta-bloque' },
+          h('h2', null, 'Dinero'),
+          h('div', { class: 'num-grande' }, eur(rg.pagado), h('small', null, ` pagados de ${eur(rg.previsto)}`)),
+          rg.previsto ? barra([[Math.min(100, pct(rg.pagado, rg.previsto)), rg.pendiente < 0 ? 'v-rojo' : 'v-verde']]) : null,
+          h('ul', { class: 'datos' },
+            h('li', { class: rg.pendiente < 0 ? 'aviso' : '' }, h('b', null, eur(rg.pendiente)), ' pendiente de pagar'),
+            h('li', null, h('b', null, eur(rg.recibido)), ` recibido (${num2(rg.cubiertosCobrados)} cubiertos)`),
+            h('li', null, h('b', null, eur(rg.neto)), ' coste real hasta hoy')),
+          h('button', { class: 'btn', onclick: () => ir('gastos') }, 'Ver gastos')))));
 }
