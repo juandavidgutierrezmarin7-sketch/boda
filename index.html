@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Organización de la boda</title>
+<style>
+  :root{--bg:#fbf7f2;--card:#fff;--tx:#3a2f2a;--mut:#8a7b72;--line:#eadfd6;
+    --hecho:#4f8a5b;--deleg:#3f74b5;--pend:#d08a2e;--pord:#b8476b;--rojo:#c0392b;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);line-height:1.4}
+  .wrap{max-width:860px;margin:0 auto;padding:16px}
+  header{text-align:center;padding:24px 8px 8px}
+  h1{margin:0;font-family:Georgia,serif;font-weight:600;font-size:2rem}
+  .sub{color:var(--mut);margin:.3rem 0 0;font-size:.95rem}
+  .dias{display:inline-block;margin-top:14px;padding:8px 18px;border-radius:999px;background:#f1e4d8;font-weight:600}
+  .prog{margin:18px 0 6px;height:12px;background:var(--line);border-radius:999px;overflow:hidden;display:flex}
+  .prog span{display:block;height:100%}
+  .proglabel{font-size:.85rem;color:var(--mut);text-align:center}
+  .contadores{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}
+  .cont{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 4px;text-align:center;cursor:pointer;font:inherit;color:inherit}
+  .cont b{display:block;font-size:1.6rem}
+  .cont small{color:var(--mut);font-size:.78rem}
+  .cont.on{border-color:currentColor}
+  .c-hecho{color:var(--hecho)}.c-delegado{color:var(--deleg)}.c-pendiente{color:var(--pend)}.c-por-delegar{color:var(--pord)}
+  .c-hecho b,.c-delegado b,.c-pendiente b,.c-por-delegar b{color:inherit}
+  .filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+  .filtros input,.filtros select{flex:1 1 150px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+  .reset{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font:inherit}
+  h2{font-family:Georgia,serif;font-size:1.2rem;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+  h2 small{font-family:system-ui,sans-serif;font-size:.8rem;color:var(--mut);font-weight:400}
+  .tarea{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+  .tarea.hecho{border-left-color:var(--hecho)}.tarea.delegado{border-left-color:var(--deleg)}
+  .tarea.pendiente{border-left-color:var(--pend)}.tarea.por-delegar{border-left-color:var(--pord)}
+  .tarea.hecho .t{text-decoration:line-through;color:var(--mut)}
+  .t{font-weight:600}
+  .meta{font-size:.82rem;color:var(--mut);margin-top:2px}
+  .vencida{color:var(--rojo);font-weight:600}
+  .badge{white-space:nowrap;font-size:.75rem;font-weight:700;padding:3px 9px;border-radius:999px;color:#fff}
+  .b-hecho{background:var(--hecho)}.b-delegado{background:var(--deleg)}.b-pendiente{background:var(--pend)}.b-por-delegar{background:var(--pord)}
+  .vacio{text-align:center;color:var(--mut);padding:30px}
+  footer{text-align:center;color:var(--mut);font-size:.8rem;margin:30px 0 10px}
+  @media (max-width:520px){.contadores{grid-template-columns:repeat(2,1fr)} h1{font-size:1.6rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="titulo"></h1>
+    <p class="sub" id="subtitulo"></p>
+    <div class="dias" id="dias"></div>
+  </header>
+
+  <div class="prog" id="prog" aria-hidden="true"></div>
+  <div class="proglabel" id="proglabel"></div>
+
+  <div class="contadores" id="contadores"></div>
+
+  <div class="filtros">
+    <input id="buscar" type="search" placeholder="Buscar tarea…">
+    <select id="area"></select>
+    <select id="quien"></select>
+    <button class="reset" id="reset">Quitar filtros</button>
+  </div>
+
+  <div id="lista"></div>
+  <footer>Para cambiar algo, se edita el archivo <code>tareas.js</code> en GitHub.</footer>
+</div>
+
+<script src="tareas.js"></script>
+<script>
+(function () {
+  var D = window.BODA, T = D.tareas;
+  var ESTADOS = [
+    ["hecho", "Hechas"], ["delegado", "Delegadas"],
+    ["pendiente", "Me tocan a mí"], ["por-delegar", "Por delegar"]
+  ];
+  var ETIQ = { "hecho": "Hecho", "delegado": "Delegado", "pendiente": "Pendiente", "por-delegar": "Por delegar" };
+  var f = { estado: "", area: "", quien: "", q: "" };
+
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+
+  document.getElementById("titulo").textContent = D.titulo;
+  document.getElementById("subtitulo").textContent = D.subtitulo;
+  document.title = D.titulo + " · organización";
+
+  // cuenta atrás
+  var dias = Math.ceil((new Date(D.fecha) - new Date()) / 86400000);
+  document.getElementById("dias").textContent =
+    dias > 1 ? "Faltan " + dias + " días" : dias === 1 ? "¡Mañana es la boda!" : dias === 0 ? "¡Hoy es el gran día!" : "¡Ya estáis casados!";
+
+  // filtros desplegables
+  var selA = document.getElementById("area"), selQ = document.getElementById("quien");
+  selA.appendChild(new Option("Todas las áreas", ""));
+  uniq(T.map(function (t) { return t.area; })).forEach(function (a) { selA.appendChild(new Option(a, a)); });
+  selQ.appendChild(new Option("Todos los responsables", ""));
+  uniq(T.map(function (t) { return t.quien; })).sort().forEach(function (q) { selQ.appendChild(new Option(q, q)); });
+
+  selA.onchange = function () { f.area = selA.value; pintar(); };
+  selQ.onchange = function () { f.quien = selQ.value; pintar(); };
+  document.getElementById("buscar").oninput = function (e) { f.q = e.target.value.toLowerCase(); pintar(); };
+  document.getElementById("reset").onclick = function () {
+    f = { estado: "", area: "", quien: "", q: "" };
+    selA.value = ""; selQ.value = ""; document.getElementById("buscar").value = ""; pintar();
+  };
+
+  function resumen() {
+    var n = {}; ESTADOS.forEach(function (e) { n[e[0]] = 0; });
+    T.forEach(function (t) { n[t.estado] = (n[t.estado] || 0) + 1; });
+    var cont = document.getElementById("contadores"); cont.textContent = "";
+    ESTADOS.forEach(function (e) {
+      var b = el("button", "cont c-" + e[0] + (f.estado === e[0] ? " on" : ""));
+      b.appendChild(el("b", null, n[e[0]])); b.appendChild(el("small", null, e[1]));
+      b.onclick = function () { f.estado = f.estado === e[0] ? "" : e[0]; pintar(); };
+      cont.appendChild(b);
+    });
+    var prog = document.getElementById("prog"); prog.textContent = "";
+    var col = { "hecho": "var(--hecho)", "delegado": "var(--deleg)", "pendiente": "var(--pend)", "por-delegar": "var(--pord)" };
+    ESTADOS.forEach(function (e) {
+      var s = el("span"); s.style.width = (T.length ? n[e[0]] * 100 / T.length : 0) + "%"; s.style.background = col[e[0]]; prog.appendChild(s);
+    });
+    var cubiertas = n.hecho + n.delegado;
+    document.getElementById("proglabel").textContent =
+      n.hecho + " de " + T.length + " hechas · " + cubiertas + " resueltas o en manos de alguien · " + (n.pendiente + n["por-delegar"]) + " sin cubrir";
+  }
+
+  function pintar() {
+    resumen();
+    var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    var lista = document.getElementById("lista"); lista.textContent = "";
+    var vis = T.filter(function (t) {
+      return (!f.estado || t.estado === f.estado) && (!f.area || t.area === f.area) && (!f.quien || t.quien === f.quien) &&
+        (!f.q || (t.titulo + " " + (t.notas || "") + " " + (t.quien || "")).toLowerCase().indexOf(f.q) >= 0);
+    });
+    if (!vis.length) { lista.appendChild(el("div", "vacio", "No hay tareas con esos filtros.")); return; }
+    uniq(vis.map(function (t) { return t.area; })).forEach(function (a) {
+      var grupo = vis.filter(function (t) { return t.area === a; });
+      var h = el("h2", null, a); h.appendChild(el("small", null, grupo.length + (grupo.length === 1 ? " tarea" : " tareas")));
+      lista.appendChild(h);
+      grupo.forEach(function (t) {
+        var c = el("div", "tarea " + t.estado), izq = el("div");
+        izq.appendChild(el("div", "t", t.titulo));
+        var partes = [];
+        if (t.quien) partes.push("👤 " + t.quien);
+        if (t.notas) partes.push(t.notas);
+        var m = el("div", "meta", partes.join(" · "));
+        if (t.fecha) {
+          var d = new Date(t.fecha + "T00:00:00"), tarde = d < hoy && t.estado !== "hecho";
+          var sp = el("span", tarde ? "vencida" : "", (partes.length ? " · " : "") + (tarde ? "⚠ venció el " : "📅 hasta el ") + d.toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" }));
+          m.appendChild(sp);
+        }
+        if (m.textContent) izq.appendChild(m);
+        c.appendChild(izq); c.appendChild(el("span", "badge b-" + t.estado, ETIQ[t.estado]));
+        lista.appendChild(c);
+      });
+    });
+  }
+  pintar();
+})();
+</script>
+</body>
+</html>
