@@ -121,7 +121,12 @@ main#vista { max-width: 1280px; margin: 0 auto; padding: 16px; }
 .fila-cuerpo { flex: 1; min-width: 0; }
 
 /* Resumen */
-.hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: linear-gradient(135deg, #f7e1e8, #fbeacb); border-radius: 16px; padding: 22px 26px; margin-bottom: 14px; }
+.hero { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; min-height: 230px; padding: 58px 26px 22px; margin-bottom: 14px; border-radius: 16px; overflow: hidden; background: #cfe6f3 url(../img/paisaje-azores.svg) center bottom / cover no-repeat; box-shadow: var(--sombra); }
+.hero::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 52px; background: url(../img/farolillos.svg) repeat-x top / 400px 52px; pointer-events: none; }
+.hero > * { position: relative; }
+.hero-texto { background: rgba(255, 255, 255, .8); backdrop-filter: blur(3px); border-radius: 12px; padding: 10px 16px; }
+.foto-hero { width: 112px; height: 112px; object-fit: cover; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); order: 3; }
+.hero-prog { order: 2; }
 .hero-dias { font: 600 1.9rem Georgia, serif; }
 .hero-fecha { color: #6b5a50; }
 .hero-prog { text-align: right; }
@@ -306,4 +311,23 @@ main#vista { max-width: 1280px; margin: 0 auto; padding: 16px; }
   .fila2 { grid-template-columns: 1fr; }
   main#vista { padding: 10px; }
   .alta-pago input[type=date], .alta-pago input[type=number] { flex: 1 1 100%; }
+}
+
+
+/* ---------- Ambientación: isla de San Miguel, Feria de Abril, Morat ---------- */
+.cab { border-bottom: 0; position: sticky; }
+.cab::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: radial-gradient(circle, #fff 1.4px, transparent 1.7px) 0 0 / 9px 5px, #c0392b; opacity: .85; }
+.tema-isla { position: relative; background: linear-gradient(#cfe6f3, #fbf1e4 55%, #fbf7f2) , var(--bg); padding-bottom: 200px; align-content: center; justify-items: center; gap: 14px; }
+.tema-isla::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 56px; background: url(../img/farolillos.svg) repeat-x top / 400px 56px; pointer-events: none; }
+.tema-isla::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 240px; background: url(../img/paisaje-azores.svg) center bottom / cover no-repeat; pointer-events: none; z-index: 0; }
+.tema-isla > * { position: relative; z-index: 1; }
+.foto-login { width: 104px; height: 104px; object-fit: cover; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
+.tarjeta-bloque h2::after { content: ""; display: block; width: 54px; height: 5px; margin-top: 6px; border-radius: 3px; background: radial-gradient(circle, #fff 1.1px, transparent 1.4px) 0 0 / 8px 5px, var(--acento); }
+.pie { text-align: center; color: var(--mut); font-size: .8rem; padding: 18px 12px 28px; }
+@media (max-width: 860px) {
+  .hero { padding-top: 56px; }
+  .foto-hero { width: 84px; height: 84px; }
+  .pie { padding-bottom: 130px; }
+  .tema-isla { padding-bottom: 140px; }
+  .tema-isla::after { height: 160px; }
 }

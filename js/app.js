@@ -4,6 +4,7 @@ import * as vResumen from './views/resumen.js';
 import * as vTareas from './views/tareas.js';
 import * as vInvitados from './views/invitados.js';
 import * as vMesas from './views/mesas.js';
+import { pie, fotoNovios } from './tema.js';
 import * as vGastos from './views/gastos.js';
 import { TAREAS_EJEMPLO } from './seed.js';
 import { preparar, exportar } from './importar.js';
@@ -30,7 +31,7 @@ let temporizador = null;
 
 // ---------- Utilidades ----------
 const mensaje = (e) => (e && e.message ? e.message : String(e));
-const pantalla = (...hijos) => app.replaceChildren(h('div', { class: 'pantalla-centro' }, ...hijos));
+const pantalla = (...hijos) => app.replaceChildren(h('div', { class: 'pantalla-centro tema-isla' }, fotoNovios('foto-login'), ...hijos));
 
 function ruta() {
   const k = location.hash.replace(/^#\/?/, '') || 'resumen';
@@ -352,7 +353,8 @@ async function iniciarApp() {
       h('div', { class: 'cab-der' },
         h('button', { class: 'icono', title: 'Ajustes', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙'),
         h('button', { class: 'icono', title: 'Cerrar sesión', 'aria-label': 'Cerrar sesión', onclick: () => db.salir() }, '⎋'))),
-    main);
+    main,
+    pie());
   pintarVista();
   if (quitarRealtime) quitarRealtime();
   quitarRealtime = db.suscribir(recargarEnVivo);

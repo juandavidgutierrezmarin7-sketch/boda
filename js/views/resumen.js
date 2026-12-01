@@ -1,6 +1,7 @@
 import { h, fmtFecha } from '../ui.js';
 import { resumenTareas, urgentes, motivo, resumenInvitados, ocupacion, estadoMesa, resumenGastos, eur, num2 } from '../logic.js';
 import { editarTarea } from './tareas.js';
+import { fotoNovios } from '../tema.js';
 
 const pct = (a, b) => (b ? Math.round((a * 100) / b) : 0);
 
@@ -53,10 +54,11 @@ export function render(ctx) {
 
   return h('div', { class: 'resumen' },
     h('section', { class: 'hero' },
-      h('div', null,
+      fotoNovios('foto-hero'),
+      h('div', { class: 'hero-texto' },
         h('div', { class: 'hero-dias' }, dias === null ? '' : dias > 1 ? `Faltan ${dias} días` : dias === 1 ? '¡Mañana es la boda!' : dias === 0 ? '¡Hoy es el gran día!' : '¡Ya estáis casados!'),
         h('div', { class: 'hero-fecha' }, state.config ? fmtFecha(state.config.fecha_boda) : '')),
-      h('div', { class: 'hero-prog' },
+      h('div', { class: 'hero-prog hero-texto' },
         h('div', { class: 'hero-pct' }, `${pct(rt.hecho, rt.total)}%`),
         h('small', null, `${rt.hecho} de ${rt.total} tareas hechas`))),
 
